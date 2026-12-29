@@ -1,0 +1,32 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+
+# Node dependencies
+node_modules/
+
+# Local agent tooling
+.agents/
+.claude/
+
+# Generated files
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+
+# Unused Node tooling in this Python-only project
+backend/package.json
+backend/package-lock.json
+backend/skills-lock.json
