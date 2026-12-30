@@ -244,7 +244,12 @@ def event_registrations(event_id):
 
 @app.route("/")
 def index():
-    return jsonify({"service": "campus connect API", "status": "ok"})
+    return jsonify({"service": "campus-connect-api", "status": "ok", "api_version": 1})
+
+
+@app.route("/api/health")
+def health():
+    return jsonify({"service": "campus-connect-api", "status": "ok", "api_version": 1})
 
 
 if __name__ == "__main__":

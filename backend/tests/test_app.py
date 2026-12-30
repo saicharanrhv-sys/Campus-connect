@@ -20,6 +20,11 @@ class ApiRouteTests(unittest.TestCase):
     def tearDown(self):
         api_app.supabase = self.original
 
+    def test_health_endpoint_identifies_current_api(self):
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"service": "campus-connect-api", "status": "ok", "api_version": 1})
+
     def test_registration_calls_atomic_rpc(self):
         self.database.rpc.return_value.execute.return_value = SimpleNamespace(data={"available_seats": 0})
         response = self.client.post("/api/registrations", json={"user_id": USER_ID, "event_id": EVENT_ID})
