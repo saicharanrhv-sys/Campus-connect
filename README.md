@@ -44,4 +44,4 @@ Frontend workflow tests mock the API. The backend tests mock Supabase, so they d
 
 ## Render
 
-The root `render.yaml` defines the Flask API and React static site. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the API service. Set `VITE_API_BASE_URL` on the frontend static site to the API service's public `https://…onrender.com` URL. Keep local `.env` files out of GitHub.
+The root `render.yaml` defines the Flask API and React static site. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the API service. The frontend uses the API service URL from the Blueprint and also has a same-origin `/api/*` rewrite to the Flask service, so missing frontend environment configuration does not send API requests to the static site's React fallback. If the API service has a different Render hostname, update the `/api/*` rewrite destination to that service URL. Keep local `.env` files out of GitHub.
