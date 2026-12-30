@@ -59,6 +59,7 @@ function EventForm({ event, saving, onCancel, onSave }) {
 export default function App() {
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState("");
   const [role, setRole] = useState(() => readStorage("campusconnect.role") || "student");
   const [activeUserId, setActiveUserId] = useState(() => readStorage("campusconnect.user") || "");
   const [events, setEvents] = useState([]);
@@ -80,11 +81,20 @@ export default function App() {
   const currentUser = users.find((user) => user.id === activeUserId) || null;
   const roleUsers = users.filter((user) => roleOf(user) === role);
 
-  useEffect(() => {
-    let live = true;
-    api.users().then((rows) => { if (live) setUsers(rows); }).catch((err) => { if (live) setError(err.message); }).finally(() => { if (live) setUsersLoading(false); });
-    return () => { live = false; };
+  const loadUsers = useCallback(async () => {
+    setUsersLoading(true);
+    setUsersError("");
+    try {
+      const rows = await api.users();
+      setUsers(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      setUsersError(err.message || "Could not load accounts.");
+    } finally {
+      setUsersLoading(false);
+    }
   }, []);
+
+  useEffect(() => { loadUsers(); }, [loadUsers]);
 
   useEffect(() => {
     if (!usersLoading && !roleUsers.some((user) => user.id === activeUserId)) setActiveUserId(roleUsers[0]?.id || "");
@@ -158,16 +168,16 @@ export default function App() {
   }
 
   const isStudent = role === "student";
-  const pageTitle = isStudent ? (view === "registrations" ? "My registrations" : "Student event discovery") : "Event management";
+  const pageTitle = view === "registrations" ? "My registrations" : view === "manage" ? "Event management" : isStudent ? "Student event discovery" : "Campus event discovery";
   return <div className="app-shell">
     <header className="topbar">
       <a href="#home" className="brand" onClick={(e) => { e.preventDefault(); setView(isStudent ? "events" : "manage"); }}><span className="brand-mark"><Icon>✦</Icon></span><span>Campus<span className="brand-light">Connect</span></span></a>
       <nav className="top-nav" aria-label="Main navigation"><button className={view === "events" ? "nav-active" : ""} onClick={() => setView("events")} type="button">Discover Events</button>{isStudent ? <button className={view === "registrations" ? "nav-active" : ""} onClick={() => setView("registrations")} type="button">My Registrations</button> : <button className={view === "manage" ? "nav-active" : ""} onClick={() => setView("manage")} type="button">Manage Events</button>}</nav>
-      <div className="identity-controls"><label className="role-control"><span>Role</span><select aria-label="Switch role" value={role} onChange={(e) => switchRole(e.target.value)}><option value="student">Student</option><option value="organizer">Organizer</option></select></label><label className="user-control"><span className="user-avatar">{currentUser?.email?.slice(0, 1).toUpperCase() || "?"}</span><select aria-label="Active user" value={activeUserId} onChange={(e) => setActiveUserId(e.target.value)} disabled={usersLoading || roleUsers.length === 0}><option value="">{usersLoading ? "Loading users…" : roleUsers.length ? "Choose account" : `No ${role} accounts`}</option>{roleUsers.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}</select></label></div>
+      <div className="identity-controls"><label className="role-control"><span>Role</span><select aria-label="Switch role" value={role} onChange={(e) => switchRole(e.target.value)}><option value="student">Student</option><option value="organizer">Organizer</option></select></label><label className="user-control"><span className="user-avatar">{currentUser?.email?.slice(0, 1).toUpperCase() || "?"}</span><select aria-label="Active user" value={activeUserId} onChange={(e) => setActiveUserId(e.target.value)}><option value="">{usersLoading ? "Loading accounts…" : roleUsers.length ? "Choose account" : `No ${role} accounts`}</option>{roleUsers.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}</select><button className="account-refresh" type="button" aria-label="Reload accounts" title="Reload accounts" disabled={usersLoading} onClick={loadUsers}>↻</button></label></div>
     </header>
     <aside className="sidebar"><div className="workspace"><span className="workspace-symbol">⌂</span><div><span>Active workspace</span><strong>{isStudent ? "Student portal" : "Organizer workspace"}</strong></div></div><div className="side-nav"><button className={view === "events" ? "side-active" : ""} type="button" onClick={() => setView("events")}><Icon>◈</Icon>Discover Events</button>{isStudent ? <button className={view === "registrations" ? "side-active" : ""} type="button" onClick={() => setView("registrations")}><Icon>▤</Icon>My Registrations</button> : <button className={view === "manage" ? "side-active" : ""} type="button" onClick={() => setView("manage")}><Icon>▦</Icon>Manage Events</button>}</div><div className="semester-card"><strong>CampusConnect</strong><span>Live event workspace</span><span className="live-dot">Updated automatically</span></div></aside>
-    <main className="main-content">
-      <div className="page-heading"><div><span className="section-kicker">CAMPUS LIFE · EVENTS</span><h1>{pageTitle}</h1><p>{isStudent ? "Find campus events, keep your place and manage your registrations." : "Create events, manage capacity and see who has registered."}</p></div>{role === "organizer" && <button className="button button-primary create-button" onClick={() => setEditor({})} type="button"><span>＋</span> Create event</button>}</div>
+    <main className="main-content">{usersError && <div className="error-banner" role="alert"><span>Accounts could not be loaded: {usersError}</span><button type="button" onClick={loadUsers}>Retry</button></div>}
+      <div className="page-heading"><div><span className="section-kicker">CAMPUS LIFE · EVENTS</span><h1>{pageTitle}</h1><p>{view === "registrations" ? "Keep track of your campus event places." : view === "events" ? "Browse campus events and check registration availability." : "Create events, manage capacity and see who has registered."}</p></div>{role === "organizer" && <button className="button button-primary create-button" onClick={() => setEditor({})} type="button"><span>＋</span> Create event</button>}</div>
       <section className="stats-grid" aria-label="Event statistics"><div className="stat-card"><div className="stat-icon icon-lilac">▦</div><span>Total events</span><strong>{events.length}</strong><small>Across this workspace</small></div><div className="stat-card"><div className="stat-icon icon-blue">♙</div><span>Total registrations</span><strong>{totalRegistrations}</strong><small>Students enrolled across events</small></div><div className="stat-card"><div className="stat-icon icon-amber">◷</div><span>Open for registration</span><strong>{openEvents}</strong><small>Events with seats available</small></div><div className="stat-card"><div className="stat-icon icon-green">✓</div><span>At capacity</span><strong>{fullEvents}</strong><small>Events with no seats left</small></div></section>
       <section className="filters" aria-label="Filter events"><label className="search-box"><Icon>⌕</Icon><input aria-label="Search events" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events by name or organizer…" /></label><label className="sort-box"><span>Sort</span><select aria-label="Sort events" value={sort} onChange={(e) => setSort(e.target.value)}><option value="title">Event name</option><option value="capacity">Fewest seats left</option></select></label><button className="refresh-button" type="button" onClick={() => refresh()} disabled={loading}><Icon>↻</Icon><span>Refresh</span></button></section>
       {error && <div className="error-banner" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}{notice && <div className="toast" role="status">{notice}</div>}

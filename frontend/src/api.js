@@ -2,13 +2,19 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000").
 
 async function request(path, options = {}) {
   let response;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 12000);
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      signal: controller.signal,
       headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers },
     });
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("The API request timed out. Try again.");
     throw new Error("Could not reach the CampusConnect API. Check that the backend is running.");
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 
   const contentType = response.headers.get("content-type") || "";

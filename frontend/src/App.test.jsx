@@ -121,4 +121,21 @@ describe("CampusConnect workflows", () => {
     expect(await screen.findByRole("button", { name: "Full" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Registration closed" })).toBeDisabled();
   });
-});
+
+  it("keeps account selection available and retries a failed account load", async () => {
+    const user = userEvent.setup();
+    api.users.mockRejectedValueOnce(new Error("Users request failed"));
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Users request failed");
+    expect(screen.getByLabelText("Active user")).not.toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Reload accounts" }));
+    await waitFor(() => expect(screen.getByLabelText("Active user")).toHaveValue(student.id));
+  });
+
+  it("opens the event discovery view from organizer management", async () => {
+    const user = userEvent.setup();
+    await chooseOrganizer(user);
+    expect(screen.getByRole("heading", { name: "Event management" })).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Discover Events" })[0]);
+    expect(screen.getByRole("heading", { name: "Campus event discovery" })).toBeInTheDocument();
+  });});
