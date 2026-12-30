@@ -1,49 +1,47 @@
-# Campus Connect API
+# CampusConnect
 
-Flask API for campus events and event registrations, backed by Supabase.
+Campus event discovery and management using React, Flask and Supabase. The app deliberately has no sign-in: visitors can switch between existing student and organizer rows in the `users` table.
 
-## API routes
+## Data model
 
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/api/events` | List events |
-| GET | `/api/events/<id>` | Get one event |
-| GET | `/api/registrations` | List registrations |
-| POST | `/api/registrations` | Create a registration with `user_id` and `event_id` |
-| GET | `/api/me/registrations?user_id=<uuid>` | List a user's registrations, including event data |
-| GET | `/api/events/<id>/registrations` | List registrations for an event |
+The app uses the existing `users`, `events` and `registrations` tables. Event data is limited to the schema fields shown in the project design: title, organizer, status and capacity. Student and organizer identity choices come from the actual `users` rows; the UI has no seeded event or user data.
 
-Registration request example:
+## One-time Supabase setup
 
-```json
-{
-  "user_id": "00000000-0000-0000-0000-000000000000",
-  "event_id": "00000000-0000-0000-0000-000000000000"
-}
-```
-
-The API has no authentication or authorization and allows CORS from every origin. The `user_id` in the “me” route is supplied by the caller; it is not an authenticated identity. Do not put private or sensitive user data in these tables.
+Before running the updated API, run [`backend/migrations/001_atomic_event_registrations.sql`](backend/migrations/001_atomic_event_registrations.sql) in the Supabase SQL Editor. It enables public read access needed by this no-sign-in app and creates RPC functions for event mutations and registration changes. Those functions serialize changes per event so simultaneous registrations cannot exceed capacity. Organizer controls and student data remain publicly accessible because this app has no authentication.
 
 ## Run locally
 
-Use Python 3.11 or newer. From the repository root:
-
-```powershell
-py -3 -m venv backend/venv
-backend/venv/Scripts/python.exe -m pip install -r requirements.txt
-Copy-Item backend/.env.example backend/.env
-```
-
-Fill in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `backend/.env`, then start the server:
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `backend/.env` using `backend/.env.example` as a template. Start the API from the repository root:
 
 ```powershell
 backend/venv/Scripts/python.exe backend/app.py
 ```
 
-The API is available at `http://localhost:5000`. The service also reads Render's `PORT` environment variable.
+In a second terminal, copy `frontend/.env.example` to `frontend/.env`, then install and run the frontend:
 
-## Deploy to Render
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
 
-Create a Render Web Service from this repository and use the included `render.yaml` blueprint. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Render's environment settings. Keep the local `.env` file out of GitHub.
+The frontend defaults to `http://localhost:5000` for the API. Override `VITE_API_BASE_URL` when the backend is hosted elsewhere.
 
-Supabase table permissions and row level security policies must allow the operations this API performs. Render deployment does not change those database settings.
+## Tests
+
+From the repository root:
+
+```powershell
+backend/venv/Scripts/python.exe -m unittest discover -s backend/tests -v
+cd frontend
+npm ci
+npm test
+npm run build
+```
+
+Frontend workflow tests mock the API. The backend tests mock Supabase, so they do not change live database records. The seat-lock migration itself needs to be applied and exercised against a Supabase project to validate database permissions and concurrent requests there.
+
+## Render
+
+The root `render.yaml` defines the Flask API and React static site. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the API service. Set `VITE_API_BASE_URL` on the frontend static site to the API service's public `https://…onrender.com` URL. Keep local `.env` files out of GitHub.

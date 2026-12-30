@@ -26,7 +26,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Unused Node tooling in this Python-only project
+# Unused Node tooling in the Python API directory
 backend/package.json
 backend/package-lock.json
 backend/skills-lock.json
+
+frontend/dist/
